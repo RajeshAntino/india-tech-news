@@ -1,7 +1,7 @@
 # India Tech News
 
 Daily digest of technology, startup and business news from 9 Indian publications,
-summarized by an LLM and served at **https://news.rajeshkumar.me**.
+summarized by an LLM and served at **https://briefbytes.in**.
 
 Every morning at 07:00 IST a GitHub Actions job pulls the RSS feeds, de-duplicates
 the stories, summarizes each new article with Groq, stores it in Supabase Postgres
@@ -13,7 +13,7 @@ GitHub Actions (cron 07:00 IST)                     GitHub Pages
 ┌───────────────────────────────────────┐           ┌──────────────────────┐
 │ backend/run_pipeline.py               │           │ frontend/ (React)    │
 │  RSS x9 → dedupe → Groq summary ─────┼─► Supabase ◄──── read-only REST   │
-│  → purge > 14 days                    │  Postgres  │  news.rajeshkumar.me │
+│  → purge > 14 days                    │  Postgres  │  briefbytes.in │
 └───────────────────────────────────────┘           └──────────────────────┘
 ```
 
