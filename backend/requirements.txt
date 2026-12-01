@@ -4,6 +4,9 @@ httpx
 feedparser
 python-dateutil
 beautifulsoup4
+trafilatura
+certifi
 groq
 apscheduler
 python-dotenv
+psycopg[binary,pool]>=3.2

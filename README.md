@@ -1,49 +1,93 @@
-# India Tech News Scraper
+# India Tech News
 
-A full-stack automated news aggregation platform that scrapes technology, startup, and business news from 7 major Indian newspapers.
+Daily digest of technology, startup and business news from 9 Indian publications,
+summarized by an LLM and served at **https://news.rajeshkumar.me**.
 
-It runs autonomously on a daily cron schedule, summarizing every new article using **Groq (Llama 3.1)**, saving it to a local **SQLite** database, and sending a daily **HTML Email Digest**.
+Every morning at 07:00 IST a GitHub Actions job pulls the RSS feeds, de-duplicates
+the stories, summarizes each new article with Groq, stores it in Supabase Postgres
+and deletes anything older than 14 days. The React UI reads Supabase directly, so
+there is no server to run or pay for.
 
-## Tech Stack
-- **Backend**: FastAPI, Python `sqlite3`, APScheduler, Groq SDK, `httpx`, `BeautifulSoup`
-- **Frontend**: React, Vite
-- **Data Source**: Official RSS feeds from Times of India, The Hindu, Hindustan Times, Economic Times, Indian Express, Inc42, and Lapaas Voice.
+```
+GitHub Actions (cron 07:00 IST)                     GitHub Pages
+┌───────────────────────────────────────┐           ┌──────────────────────┐
+│ backend/run_pipeline.py               │           │ frontend/ (React)    │
+│  RSS x9 → dedupe → Groq summary ─────┼─► Supabase ◄──── read-only REST   │
+│  → purge > 14 days                    │  Postgres  │  news.rajeshkumar.me │
+└───────────────────────────────────────┘           └──────────────────────┘
+```
 
-## Setup Instructions
+Sources: Times of India, The Hindu, Hindustan Times, Economic Times, Indian Express,
+Inc42, Lapaas Voice, Analytics India Magazine, Entrackr.
 
-### 1. Backend Setup
-1. Open a terminal and navigate to the backend directory:
-   ```bash
-   cd backend
-   pip install -r requirements.txt
-   ```
-2. Copy the `.env.example` file to a new file named `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-3. Fill in your credentials inside `.env`:
-   - `GROQ_API_KEY`: Your Groq API key for fast Llama summarization.
-   - `GMAIL_SENDER`: Your Gmail address.
-   - `GMAIL_APP_PASSWORD`: You must use a generated App Password. 
-     *(Go to Google Account → Security → 2-Step Verification → App Passwords).*
-   - `RECIPIENT_EMAIL`: The email address where the daily digest should be sent.
+## Repository layout
 
-4. Start the FastAPI server (it will automatically initialize the database and start the cron scheduler):
-   ```bash
-   uvicorn main:app --reload --port 8000
-   ```
+| Path | What it is |
+|---|---|
+| `backend/scrapers/` | One module per source + `orchestrator.py` (concurrency, dedupe) |
+| `backend/summarizer.py` | Groq call and output parsing (`GROQ_MODEL`, default `openai/gpt-oss-20b`) |
+| `backend/database.py` | Storage layer. Postgres when `DATABASE_URL` is set, SQLite otherwise |
+| `backend/run_pipeline.py` | One-shot pipeline entry point used by the cron workflow |
+| `backend/main.py` | Optional FastAPI server for local development (manual scrape, ad-hoc summaries) |
+| `frontend/src/lib/api.js` | UI data layer: Supabase REST in production, FastAPI proxy locally |
+| `.github/workflows/scrape.yml` | Daily pipeline (also runnable by hand via "Run workflow") |
+| `.github/workflows/deploy-pages.yml` | Builds the UI and publishes it to GitHub Pages |
 
-### 2. Frontend Setup
-1. Open a new terminal and navigate to the frontend directory:
-   ```bash
-   cd frontend
-   npm install
-   npm start
-   ```
+## Configuration
 
-## Automated Cron Schedule
-- **Scraping**: Runs automatically every day at 7:00 AM.
-- **Deduplication**: Automatically merges identical breaking news from different newspapers.
-- **Summarization**: Only new, unseen articles are summarized by Groq to save quota.
-- **Digest**: An HTML email digest is automatically sent to `RECIPIENT_EMAIL` containing the 3-point summaries of the top 30 new articles.
-- **Manual Trigger**: You can bypass the cron job at any time by clicking "Manual Scrape" in the React UI, or hitting `POST /api/scrape/manual`.
+GitHub → Settings → Secrets and variables → Actions:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DATABASE_URL` | Supabase **transaction pooler** string (port 6543) with password |
+| Secret | `GROQ_API_KEY` | From https://console.groq.com/keys |
+| Variable | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| Variable | `SUPABASE_PUBLISHABLE_KEY` | Supabase publishable (public, read-only) key |
+| Variable | `GROQ_MODEL` | optional, overrides the default model |
+| Variable | `RETENTION_DAYS` | optional, default 14 |
+
+The `articles` table has row-level security with a SELECT-only policy for the public
+key, so the key embedded in the UI can read but never write.
+
+## Running locally
+
+```bash
+# backend
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env            # fill GROQ_API_KEY and, optionally, DATABASE_URL
+python run_pipeline.py          # one scrape → summarize → store run
+python run.py                   # or start the API at http://127.0.0.1:8000 (/docs)
+
+# frontend (talks to the local API through the CRA proxy)
+cd frontend
+npm install
+PORT=3009 npm start
+```
+
+To preview the UI against production data instead of the local API:
+
+```bash
+REACT_APP_SUPABASE_URL=https://<ref>.supabase.co REACT_APP_SUPABASE_KEY=sb_publishable_... npm start
+```
+
+## On-demand refresh
+
+Open the **Daily news pipeline** workflow on GitHub and click **Run workflow**, or:
+
+```bash
+gh workflow run scrape.yml
+```
+
+A run takes about 10 minutes for ~150 articles (summaries are sequential to stay
+within Groq's free-tier rate limits).
+
+## Common changes
+
+- **Add a source:** create `backend/scrapers/<name>.py` with `RSS_URLS`, `SOURCE_NAME` and `async scrape()`, register it in `orchestrator.SCRAPERS`, and add it to `SOURCES` in `frontend/src/App.jsx`.
+- **Change the schedule:** edit the cron in `.github/workflows/scrape.yml` (UTC; 01:30 UTC = 07:00 IST).
+- **Change the model:** set the `GROQ_MODEL` repository variable. Current models: https://console.groq.com/docs/models
+- **Email digest:** `backend/emailer.py` still exists but is unused by the cron workflow. Set `GMAIL_SENDER`, `GMAIL_APP_PASSWORD`, `RECIPIENT_EMAIL` and run `scheduler.run_pipeline_job` if you want it.
+
+See `KNOWLEDGE_TRANSFER.md` for the deeper technical walkthrough.

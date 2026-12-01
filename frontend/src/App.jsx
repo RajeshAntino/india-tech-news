@@ -5,6 +5,7 @@ import { Toaster, toast } from 'react-hot-toast';
 import ArticleCard from './components/ArticleCard';
 import ArticleDetail from './components/ArticleDetail';
 import FilterBar from './components/FilterBar';
+import { fetchArticles as apiFetchArticles, fetchStatus as apiFetchStatus, triggerManualScrape, HAS_BACKEND, RUN_WORKFLOW_URL } from './lib/api';
 import './index.css';
 
 const SOURCES = [
@@ -15,6 +16,8 @@ const SOURCES = [
   { key: 'ie',     label: 'Indian Express',    color: '#a855f7' },
   { key: 'inc42',  label: 'Inc42',             color: '#ec4899' },
   { key: 'lapaas', label: 'Lapaas Voice',      color: '#06b6d4' },
+  { key: 'aim',    label: 'Analytics India Magazine', color: '#eab308' },
+  { key: 'entrackr', label: 'Entrackr',          color: '#14b8a6' },
 ];
 
 const DOMAINS = [
@@ -75,6 +78,13 @@ export default function App() {
   // View State
   const [viewMode, setViewMode] = useState('grid');
   const [singleViewIndex, setSingleViewIndex] = useState(0);
+  const [showImages, setShowImages] = useState(() => {
+    try { return localStorage.getItem('showImages') !== 'false'; } catch { return true; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem('showImages', showImages); } catch { /* ignore */ }
+  }, [showImages]);
 
   useEffect(() => {
     document.documentElement.className = darkMode ? '' : 'light';
@@ -89,10 +99,7 @@ export default function App() {
   const fetchArticles = useCallback(async (filter) => {
     setLoading(true);
     try {
-      const endpoint = filter === 'today' ? '/api/articles/today' : '/api/articles';
-      const res = await fetch(endpoint);
-      const data = await res.json();
-      if (data.success) setArticles(data.articles || []);
+      setArticles(await apiFetchArticles(filter));
     } catch (err) {
       console.error('[App] Failed to fetch articles:', err);
     } finally {
@@ -102,9 +109,8 @@ export default function App() {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/status');
-      const data = await res.json();
-      if (data.success) setStatus(data);
+      const data = await apiFetchStatus();
+      if (data) setStatus(data);
     } catch (err) {
       console.error('[App] Failed to fetch status:', err);
     }
@@ -143,14 +149,26 @@ export default function App() {
   useEffect(() => { setSingleViewIndex(0); }, [filteredArticles]);
 
   const handleManualScrape = async () => {
+    // Without a backend (production on GitHub Pages), the pipeline runs on GitHub
+    // Actions. Refresh what we show, and point to the workflow for an on-demand run.
+    if (!HAS_BACKEND) {
+      setIsScraping(true);
+      try {
+        await fetchStatus();
+        await fetchArticles(dateFilter === 'today' ? 'today' : 'all');
+        toast.success('Refreshed from database', { style: { background: '#111', color: '#fff', border: '1px solid #222', fontSize: '13px' } });
+      } finally { setIsScraping(false); }
+      if (RUN_WORKFLOW_URL) window.open(RUN_WORKFLOW_URL, '_blank', 'noopener');
+      return;
+    }
     setIsScraping(true);
-    const scrapePromise = fetch('/api/scrape/manual', { method: 'POST' })
+    const scrapePromise = triggerManualScrape()
       .then(async () => { await fetchStatus(); await fetchArticles(dateFilter); })
       .catch(err => { console.error('[App] Manual scrape failed:', err); throw err; })
       .finally(() => setIsScraping(false));
 
     toast.promise(scrapePromise, {
-      loading: 'Scraping all 7 sources...',
+      loading: 'Scraping all sources...',
       success: 'Articles updated successfully!',
       error: 'Scrape failed. Please try again.',
     }, {
@@ -183,6 +201,7 @@ export default function App() {
             <ArticleDetail
               article={selectedArticle}
               darkMode={darkMode}
+              showImage={showImages}
               onBack={() => setSelectedArticle(null)}
             />
           </div>
@@ -281,7 +300,7 @@ export default function App() {
         >
           {[
             { label: `${status.total_articles_in_db} Articles`, dot: '#6366f1' },
-            { label: '7 Sources', dot: '#22c55e' },
+            { label: `${SOURCES.length} Sources`, dot: '#22c55e' },
             { label: 'Updated Daily', dot: '#f97316' },
           ].map(({ label, dot }) => (
             <div key={label} style={{
@@ -314,8 +333,11 @@ export default function App() {
           onDateChange={handleDateFilterChange}
           viewMode={viewMode}
           onViewChange={setViewMode}
+          showImages={showImages}
+          onToggleImages={() => setShowImages(v => !v)}
           isScraping={isScraping}
           onManualScrape={handleManualScrape}
+          scrapeLabel={HAS_BACKEND ? 'Manual Scrape' : 'Refresh'}
           darkMode={darkMode}
         />
 
@@ -345,7 +367,7 @@ export default function App() {
               style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 24 }}
             >
               {filteredArticles.map((article, idx) => (
-                <ArticleCard key={article.id || idx} article={article} darkMode={darkMode} onReadInApp={setSelectedArticle} />
+                <ArticleCard key={article.id || idx} article={article} darkMode={darkMode} showImage={showImages} onReadInApp={setSelectedArticle} />
               ))}
             </motion.div>
           ) : (
@@ -362,6 +384,7 @@ export default function App() {
                   <ArticleDetail
                     article={filteredArticles[singleViewIndex]}
                     darkMode={darkMode}
+                    showImage={showImages}
                     onBack={() => setViewMode('grid')}
                     onPrev={() => setSingleViewIndex(i => Math.max(0, i - 1))}
                     onNext={() => setSingleViewIndex(i => Math.min(filteredArticles.length - 1, i + 1))}

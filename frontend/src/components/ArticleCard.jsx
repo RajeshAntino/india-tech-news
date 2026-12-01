@@ -1,3 +1,4 @@
+import { summarizeArticle, HAS_BACKEND } from '../lib/api';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ExternalLink, Sparkles } from 'lucide-react';
@@ -10,6 +11,8 @@ const SOURCE_COLORS = {
   'Indian Express': '#a855f7',
   'Inc42': '#ec4899',
   'Lapaas Voice': '#06b6d4',
+  'Analytics India Magazine': '#eab308',
+  'Entrackr': '#14b8a6',
 };
 
 const STOCK_IMAGES = [
@@ -21,21 +24,22 @@ const STOCK_IMAGES = [
   'https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=800&q=80',
 ];
 
-function formatBullets(text) {
+function formatBullets(text, darkMode = true) {
   if (!text) return null;
+  const color = darkMode ? '#ddd' : '#000000';
   const lines = text.split('\n').map(l => l.trim()).filter(l => l);
   if (lines.length > 1 || text.startsWith('-') || text.startsWith('*')) {
     return (
       <ul style={{ paddingLeft: 22, margin: '6px 0 0', listStyleType: 'disc' }}>
         {lines.map((line, i) => (
-          <li key={i} style={{ fontSize: 13, color: '#aaa', lineHeight: 1.6, marginBottom: i < lines.length - 1 ? 4 : 0 }}>
+          <li key={i} style={{ fontSize: 13, color, lineHeight: 1.6, marginBottom: i < lines.length - 1 ? 4 : 0 }}>
             {line.replace(/^[-*]\s*/, '')}
           </li>
         ))}
       </ul>
     );
   }
-  return <div style={{ fontSize: 13, color: '#aaa', lineHeight: 1.6, marginTop: 6 }}>{text}</div>;
+  return <div style={{ fontSize: 13, color, lineHeight: 1.6, marginTop: 6 }}>{text}</div>;
 }
 
 function formatDate(dateStr) {
@@ -55,7 +59,7 @@ const itemVariants = {
   }
 };
 
-export default function ArticleCard({ article, isExpanded, darkMode = true, onReadInApp }) {
+export default function ArticleCard({ article, isExpanded, darkMode = true, showImage = true, onReadInApp }) {
   const { title, summary, url, source, date, image_url } = article;
   const badgeColor = SOURCE_COLORS[source] || '#6366f1';
   const formattedDate = formatDate(date);
@@ -68,43 +72,13 @@ export default function ArticleCard({ article, isExpanded, darkMode = true, onRe
   const [errorMsg, setErrorMsg] = useState('');
   const [showSummary, setShowSummary] = useState(!!hasDbSummary);
 
-  const [fullText, setFullText] = useState(null);
-  const [isFetchingFullText, setIsFetchingFullText] = useState(false);
-  const [fullTextError, setFullTextError] = useState('');
-  const [showFullText, setShowFullText] = useState(false);
-
-  const [isHovered, setIsHovered] = useState(false);
-
-  const handleFetchFullText = async () => {
-    if (fullText) { setShowFullText(v => !v); return; }
-    setIsFetchingFullText(true);
-    setFullTextError('');
-    setShowFullText(true);
-    try {
-      const res = await fetch('/api/article/text', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
-      });
-      const data = await res.json();
-      if (data.success && data.text) setFullText(data.text);
-      else { setFullTextError(data.error || 'Could not fetch the full text.'); setShowFullText(false); }
-    } catch { setFullTextError('Could not fetch the full text.'); setShowFullText(false); }
-    finally { setIsFetchingFullText(false); }
-  };
-
   const handleSummarize = async () => {
     if (summaryData) { setShowSummary(true); return; }
     setIsSummarizing(true);
     setErrorMsg('');
     setShowSummary(true);
     try {
-      const res = await fetch('/api/summarize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, title, summary: '' }),
-      });
-      const data = await res.json();
+      const data = await summarizeArticle({ url, title });
       if (data.success && data.summary) setSummaryData(data.summary);
       else { setErrorMsg(data.message || 'Could not summarize this article.'); setShowSummary(false); }
     } catch { setErrorMsg('Could not summarize this article.'); setShowSummary(false); }
@@ -139,7 +113,21 @@ export default function ArticleCard({ article, isExpanded, darkMode = true, onRe
         cursor: onReadInApp ? 'pointer' : 'default',
       }}
     >
+      {/* ── Source badge bar (shown when images are hidden) ── */}
+      {!showImage && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 6,
+          padding: '12px 20px 0',
+        }}>
+          <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: badgeColor, flexShrink: 0 }} />
+          <span style={{ fontSize: 10, fontWeight: 700, color: badgeColor, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            {source}
+          </span>
+        </div>
+      )}
+
       {/* ── Image ── */}
+      {showImage && (
       <div className="card-img-wrap" style={{ height: isExpanded ? 340 : 220, flexShrink: 0, position: 'relative' }}>
         <img
           src={displayImage}
@@ -169,6 +157,7 @@ export default function ArticleCard({ article, isExpanded, darkMode = true, onRe
           </span>
         </div>
       </div>
+      )}
 
       {/* ── Card Body ── */}
       <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, padding: isExpanded ? 32 : 20 }}>
@@ -197,7 +186,7 @@ export default function ArticleCard({ article, isExpanded, darkMode = true, onRe
         {/* Static string summary */}
         {!isExpanded && typeof summary === 'string' && summary && (
           <p style={{
-            fontSize: 13, color: mutedColor, lineHeight: 1.6,
+            fontSize: 13, color: darkMode ? '#ddd' : '#000000', lineHeight: 1.6,
             display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
             overflow: 'hidden', marginBottom: 12,
           }}>
@@ -226,7 +215,7 @@ export default function ArticleCard({ article, isExpanded, darkMode = true, onRe
         </div>
 
         {/* Summarize button */}
-        {!hasDbSummary && !showSummary && (
+        {!hasDbSummary && !showSummary && HAS_BACKEND && (
           <motion.button
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
@@ -262,32 +251,6 @@ export default function ArticleCard({ article, isExpanded, darkMode = true, onRe
         )}
 
         {errorMsg && <p style={{ color: '#ef4444', fontSize: 12, marginTop: 8 }}>{errorMsg}</p>}
-        {fullTextError && <p style={{ color: '#ef4444', fontSize: 12, marginTop: 8 }}>{fullTextError}</p>}
-
-        {/* ── Full Text Accordion ── */}
-        <AnimatePresence>
-          {showFullText && fullText && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              style={{ overflow: 'hidden' }}
-            >
-              <div className="custom-scrollbar" style={{
-                marginTop: 16, padding: 16,
-                backgroundColor: summaryBg,
-                border: `1px solid ${cardBorderDefault}`,
-                borderRadius: 10,
-                fontSize: 14, color: mutedColor,
-                lineHeight: 1.7, whiteSpace: 'pre-wrap',
-                maxHeight: 480, overflowY: 'auto',
-              }}>
-                {fullText}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* ── AI Summary Accordion ── */}
         <AnimatePresence>
@@ -339,8 +302,8 @@ export default function ArticleCard({ article, isExpanded, darkMode = true, onRe
                         {icon} {label}
                       </strong>
                       {isText
-                        ? <div style={{ fontSize: 13, color: mutedColor, lineHeight: 1.6 }}>{content}</div>
-                        : formatBullets(content)
+                        ? <div style={{ fontSize: 13, color: darkMode ? '#ddd' : '#000000', lineHeight: 1.6 }}>{content}</div>
+                        : formatBullets(content, darkMode)
                       }
                       {i < arr.length - 1 && (
                         <div style={{ height: 1, backgroundColor: darkMode ? '#1f1f1f' : '#e8e8e8', marginTop: 14 }} />

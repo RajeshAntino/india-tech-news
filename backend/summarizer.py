@@ -11,7 +11,9 @@ import trafilatura
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 client = AsyncGroq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
-MODEL_NAME = "llama-3.1-8b-instant"
+# Groq retires models periodically; override with GROQ_MODEL in .env if this one disappears.
+# Check available models: https://console.groq.com/docs/models
+MODEL_NAME = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 SUMMARY_PROMPT = """You are a professional news summarizer. Focus strictly on the Title and Excerpt. Ignore any website navigation menus, generic newspaper descriptions, or cookie banners that might appear in the Website Text.
 
@@ -35,7 +37,7 @@ Article Data: {article_text}"""
 async def fetch_article_text(url: str, limit: int = 2000) -> str:
     """Fetch article HTML, extract main text using trafilatura, and return text."""
     try:
-        async with httpx.AsyncClient() as http_client:
+        async with httpx.AsyncClient(follow_redirects=True) as http_client:
             resp = await http_client.get(url, timeout=15.0, headers={'User-Agent': 'Mozilla/5.0'})
             resp.raise_for_status()
             
@@ -117,8 +119,11 @@ async def summarize(url: str, title: str, summary_text: str = "") -> dict:
         response = await client.chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
             model=MODEL_NAME,
-            max_tokens=300,
-            temperature=0.15
+            # gpt-oss models spend part of the budget on hidden reasoning tokens,
+            # so the cap must be well above the ~150 visible tokens we expect.
+            max_tokens=900,
+            temperature=0.15,
+            **({"reasoning_effort": "low"} if "gpt-oss" in MODEL_NAME else {}),
         )
         generated_text = response.choices[0].message.content
         return parse_summary(generated_text)

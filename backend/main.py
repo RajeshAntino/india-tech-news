@@ -14,7 +14,7 @@ load_dotenv()
 
 from scrapers.orchestrator import scrape_source, scrape_all
 from summarizer import summarize, fetch_article_text
-from database import init_db, get_all_articles, get_today_articles, get_articles_by_source
+from database import init_db, close_db, get_all_articles, get_today_articles, get_articles_by_source, count_articles, backend_name
 from scheduler import scheduler, setup_scheduler, run_pipeline_job
 
 class SummarizeRequest(BaseModel):
@@ -39,6 +39,7 @@ async def lifespan(app: FastAPI):
     if not os.environ.get("VERCEL"):
         print("[FastAPI] Shutting down Scheduler...")
         scheduler.shutdown()
+    close_db()
 
 app = FastAPI(
     title="India Tech News Scraper API",
@@ -128,7 +129,7 @@ async def vercel_cron_scrape(request: Request):
 @app.get("/api/status", tags=["Status"])
 async def get_status():
     """Returns cron job status."""
-    total_db = len(get_all_articles(999999))
+    total_db = count_articles()
     today_db = len(get_today_articles())
     
     last_run = "Unknown"
@@ -144,7 +145,8 @@ async def get_status():
         "last_run": last_run, # APScheduler doesn't store last run time natively easily without a jobstore, mock it or leave unknown
         "next_run": next_run,
         "total_articles_in_db": total_db,
-        "articles_today": today_db
+        "articles_today": today_db,
+        "storage": backend_name()
     }
 
 # ---------------------------------------------------------------------------
@@ -174,6 +176,12 @@ async def scrape_inc42(): return await scrape_source("inc42")
 
 @app.get("/api/scrape/lapaas", tags=["Scrape"])
 async def scrape_lapaas(): return await scrape_source("lapaas")
+
+@app.get("/api/scrape/analyticsindiamag", tags=["Scrape"])
+async def scrape_analyticsindiamag(): return await scrape_source("aim")
+
+@app.get("/api/scrape/entrackr", tags=["Scrape"])
+async def scrape_entrackr(): return await scrape_source("entrackr")
 
 @app.get("/api/scrape/all", tags=["Scrape"])
 async def scrape_all_sources(): return await scrape_all()

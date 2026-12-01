@@ -4,6 +4,7 @@ import * as ToggleGroup from '@radix-ui/react-toggle-group';
 import {
   Search, RefreshCw, Grid, LayoutList,
   Newspaper, Tag, Cpu, Bot, TrendingUp, BarChart2, LayoutGrid,
+  Image, ImageOff,
 } from 'lucide-react';
 
 const TOPIC_ICONS = {
@@ -34,8 +35,11 @@ export default function FilterBar({
   onDateChange,
   viewMode,
   onViewChange,
+  showImages,
+  onToggleImages,
   isScraping,
   onManualScrape,
+  scrapeLabel = 'Manual Scrape',
   darkMode,
 }) {
   const [searchFocused, setSearchFocused] = useState(false);
@@ -78,7 +82,7 @@ export default function FilterBar({
           <motion.div animate={{ rotate: isScraping ? 360 : 0 }} transition={{ repeat: isScraping ? Infinity : 0, duration: 1, ease: 'linear' }}>
             <RefreshCw size={14} />
           </motion.div>
-          {isScraping ? 'Scraping...' : 'Manual Scrape'}
+          {isScraping ? (scrapeLabel === 'Refresh' ? 'Refreshing...' : 'Scraping...') : scrapeLabel}
         </motion.button>
 
         {/* Search */}
@@ -207,6 +211,26 @@ export default function FilterBar({
             );
           })}
         </div>
+
+        {/* Show / Hide Images Toggle */}
+        <motion.button
+          whileHover={{ scale: 1.04 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={onToggleImages}
+          title={showImages ? 'Hide images' : 'Show images'}
+          aria-label={showImages ? 'Hide images' : 'Show images'}
+          aria-pressed={!showImages}
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: 40, height: 40, borderRadius: 10, flexShrink: 0,
+            border: `1px solid ${showImages ? border : '#6366f1'}`,
+            backgroundColor: showImages ? filterBg : '#6366f115',
+            color: showImages ? mutedColor : '#6366f1',
+            cursor: 'pointer', transition: 'all 0.2s',
+          }}
+        >
+          {showImages ? <Image size={16} /> : <ImageOff size={16} />}
+        </motion.button>
       </div>
 
       {/* ━━━━ ROW 2: Sources + Topics ━━━━ */}

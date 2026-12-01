@@ -41,3 +41,7 @@ build/
 .next/
 out/
 .vercel
+
+# OS / build output
+.DS_Store
+frontend/build/

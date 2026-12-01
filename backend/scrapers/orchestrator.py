@@ -9,7 +9,7 @@ import asyncio
 import re
 from datetime import datetime, timezone
 
-from scrapers import toi, thehindu, hindustantimes, economictimes, indianexpress, inc42, lapaas
+from scrapers import toi, thehindu, hindustantimes, economictimes, indianexpress, inc42, lapaas, analyticsindiamag, entrackr
 
 # Ordered list: (display_name, key, scraper_module)
 SCRAPERS = [
@@ -20,6 +20,8 @@ SCRAPERS = [
     ("Indian Express",  "ie",    indianexpress),
     ("Inc42",           "inc42", inc42),
     ("Lapaas Voice",    "lapaas", lapaas),
+    ("Analytics India Magazine", "aim", analyticsindiamag),
+    ("Entrackr",        "entrackr", entrackr),
 ]
 
 # ---------------------------------------------------------------------------

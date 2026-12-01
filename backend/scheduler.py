@@ -5,7 +5,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from scrapers.orchestrator import scrape_all
 from summarizer import summarize
-from database import article_exists, save_article
+from database import article_exists, save_article, purge_old_articles
 from emailer import send_digest_email
 
 CRON_HOUR = 7
@@ -55,7 +55,10 @@ async def run_pipeline_job(is_manual=False):
             new_articles.append(article)
             
         print(f"[Cron] Pipeline complete. {len(new_articles)} new articles saved.")
-        
+
+        # Retention: keep only the last RETENTION_DAYS (default 14) of articles.
+        purge_old_articles()
+
         # Step 5: Send Email Digest
         if new_articles:
             print("[Cron] Sending email digest with new articles...")
