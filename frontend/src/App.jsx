@@ -5,7 +5,7 @@ import { Toaster, toast } from 'react-hot-toast';
 import ArticleCard from './components/ArticleCard';
 import ArticleDetail from './components/ArticleDetail';
 import FilterBar from './components/FilterBar';
-import { fetchArticles as apiFetchArticles, fetchStatus as apiFetchStatus, triggerManualScrape, HAS_BACKEND, RUN_WORKFLOW_URL } from './lib/api';
+import { fetchArticles as apiFetchArticles, fetchStatus as apiFetchStatus, triggerManualScrape, HAS_BACKEND } from './lib/api';
 import './index.css';
 
 const SOURCES = [
@@ -149,18 +149,7 @@ export default function App() {
   useEffect(() => { setSingleViewIndex(0); }, [filteredArticles]);
 
   const handleManualScrape = async () => {
-    // Without a backend (production on GitHub Pages), the pipeline runs on GitHub
-    // Actions. Refresh what we show, and point to the workflow for an on-demand run.
-    if (!HAS_BACKEND) {
-      setIsScraping(true);
-      try {
-        await fetchStatus();
-        await fetchArticles(dateFilter === 'today' ? 'today' : 'all');
-        toast.success('Refreshed from database', { style: { background: '#111', color: '#fff', border: '1px solid #222', fontSize: '13px' } });
-      } finally { setIsScraping(false); }
-      if (RUN_WORKFLOW_URL) window.open(RUN_WORKFLOW_URL, '_blank', 'noopener');
-      return;
-    }
+    if (!HAS_BACKEND) return; // button is hidden in production; pipeline runs on GitHub Actions
     setIsScraping(true);
     const scrapePromise = triggerManualScrape()
       .then(async () => { await fetchStatus(); await fetchArticles(dateFilter); })
@@ -337,7 +326,7 @@ export default function App() {
           onToggleImages={() => setShowImages(v => !v)}
           isScraping={isScraping}
           onManualScrape={handleManualScrape}
-          scrapeLabel={HAS_BACKEND ? 'Manual Scrape' : 'Refresh'}
+          showScrapeButton={HAS_BACKEND}
           darkMode={darkMode}
         />
 

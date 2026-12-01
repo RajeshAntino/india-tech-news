@@ -39,7 +39,7 @@ export default function FilterBar({
   onToggleImages,
   isScraping,
   onManualScrape,
-  scrapeLabel = 'Manual Scrape',
+  showScrapeButton = true,
   darkMode,
 }) {
   const [searchFocused, setSearchFocused] = useState(false);
@@ -57,7 +57,8 @@ export default function FilterBar({
       {/* ━━━━ ROW 1: Controls ━━━━ */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
 
-        {/* Manual Scrape */}
+        {/* Manual Scrape (local backend only) */}
+        {showScrapeButton && (
         <motion.button
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.97 }}
@@ -82,8 +83,9 @@ export default function FilterBar({
           <motion.div animate={{ rotate: isScraping ? 360 : 0 }} transition={{ repeat: isScraping ? Infinity : 0, duration: 1, ease: 'linear' }}>
             <RefreshCw size={14} />
           </motion.div>
-          {isScraping ? (scrapeLabel === 'Refresh' ? 'Refreshing...' : 'Scraping...') : scrapeLabel}
+          {isScraping ? 'Scraping...' : 'Manual Scrape'}
         </motion.button>
+        )}
 
         {/* Search */}
         <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
