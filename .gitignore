@@ -45,3 +45,6 @@ out/
 # OS / build output
 .DS_Store
 frontend/build/
+
+# The Python "lib/" rule above must not swallow the frontend source
+!frontend/src/lib/
