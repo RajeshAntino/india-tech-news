@@ -72,6 +72,8 @@ export default function ArticleCard({ article, isExpanded, darkMode = true, show
   const [errorMsg, setErrorMsg] = useState('');
   const [showSummary, setShowSummary] = useState(!!hasDbSummary);
 
+  const [isHovered, setIsHovered] = useState(false);
+
   const handleSummarize = async () => {
     if (summaryData) { setShowSummary(true); return; }
     setIsSummarizing(true);
