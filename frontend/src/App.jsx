@@ -99,7 +99,19 @@ export default function App() {
   const fetchArticles = useCallback(async (filter) => {
     setLoading(true);
     try {
-      setArticles(await apiFetchArticles(filter));
+      let list = await apiFetchArticles(filter);
+      if (filter === 'today' && list.length === 0) {
+        // Nothing scraped yet today (pipeline runs ~07:00 IST): show the latest instead
+        list = await apiFetchArticles('all');
+        if (list.length > 0) {
+          setDateFilter('last7days');
+          toast("No articles yet today — showing the latest", {
+            icon: 'ℹ️',
+            style: { background: '#111', color: '#fff', border: '1px solid #222', fontSize: '13px' },
+          });
+        }
+      }
+      setArticles(list);
     } catch (err) {
       console.error('[App] Failed to fetch articles:', err);
     } finally {
