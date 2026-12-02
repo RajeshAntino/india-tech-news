@@ -86,7 +86,7 @@ within Groq's free-tier rate limits).
 ## Common changes
 
 - **Add a source:** create `backend/scrapers/<name>.py` with `RSS_URLS`, `SOURCE_NAME` and `async scrape()`, register it in `orchestrator.SCRAPERS`, and add it to `SOURCES` in `frontend/src/App.jsx`.
-- **Change the schedule:** edit the cron in `.github/workflows/scrape.yml` (UTC; 01:30 UTC = 07:00 IST).
+- **Change the schedule:** edit the cron lines in `.github/workflows/scrape.yml` (UTC; runs at 06:47 and 07:47 IST, the second being a backup in case GitHub drops the first).
 - **Change the model:** set the `GROQ_MODEL` repository variable. Current models: https://console.groq.com/docs/models
 - **Email digest:** `backend/emailer.py` still exists but is unused by the cron workflow. Set `GMAIL_SENDER`, `GMAIL_APP_PASSWORD`, `RECIPIENT_EMAIL` and run `scheduler.run_pipeline_job` if you want it.
 

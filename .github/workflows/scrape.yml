@@ -2,8 +2,11 @@ name: Daily news pipeline
 
 on:
   schedule:
-    # 01:30 UTC = 07:00 IST, every day. GitHub may start it a few minutes late.
-    - cron: "30 1 * * *"
+    # GitHub's scheduler can delay or drop runs, especially at :00/:30 slots.
+    # Two odd-minute slots give a backup; the pipeline de-duplicates by URL,
+    # so a second run after a successful first one just finds nothing new.
+    - cron: "17 1 * * *"   # 06:47 IST
+    - cron: "17 2 * * *"   # 07:47 IST (backup)
   workflow_dispatch: {}   # "Run workflow" button for an on-demand scrape
 
 concurrency:
